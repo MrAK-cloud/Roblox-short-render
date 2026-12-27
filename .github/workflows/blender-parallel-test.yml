@@ -1,4 +1,5 @@
-name: SoovWrld four-worker render test
+
+name: Smooth 4-worker Blender render
 
 on:
   workflow_dispatch:
@@ -8,92 +9,85 @@ permissions:
 
 jobs:
   render:
-    name: Render worker ${{ matrix.worker }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
-      fail-fast: false
+      max-parallel: 4
       matrix:
         include:
           - worker: 1
-            frames: "1,9,17,25,33,41,49"
+            start: 1
+            end: 13
           - worker: 2
-            frames: "3,11,19,27,35,43"
+            start: 14
+            end: 25
           - worker: 3
-            frames: "5,13,21,29,37,45"
+            start: 26
+            end: 37
           - worker: 4
-            frames: "7,15,23,31,39,47"
+            start: 38
+            end: 49
 
     steps:
-      - name: Check out project
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install render libraries
+      - name: Install libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon0 libsm6 libxrender1 libxi6 libxxf86vm1 libxfixes3 libegl1 libgl1 libgomp1 ffmpeg
 
-      - name: Download Blender 5.3
+      - name: Download Blender
         run: |
           wget -q https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz
           tar -xf blender-5.3.0-linux-x64.tar.xz
-          ./blender-5.3.0-linux-x64/blender --version
 
       - name: Download animation kit
         run: git clone --depth 1 https://github.com/Soovier/soovwrld-ultimate-animation-kit.git
 
-      - name: Render this worker's frames
+      - name: Render continuous frames
         env:
-          FRAME_LIST: ${{ matrix.frames }}
+          START_FRAME: ${{ matrix.start }}
+          END_FRAME: ${{ matrix.end }}
         run: |
           cd soovwrld-ultimate-animation-kit/kit
-          ../../blender-5.3.0-linux-x64/blender -b set.blend --python-exit-code 1 -P film.py -- preview 12 4 list "$FRAME_LIST"
+          ../../blender-5.3.0-linux-x64/blender -b set.blend --python-exit-code 1 -P film.py -- preview 12 4 "$START_FRAME" "$END_FRAME" 2
 
-      - name: Upload this worker's frames
+      - name: Upload worker frames
         uses: actions/upload-artifact@v4
         with:
-          name: worker-${{ matrix.worker }}-frames
+          name: worker-frames-${{ matrix.worker }}
           path: soovwrld-ultimate-animation-kit/kit/preview/*.jpg
           if-no-files-found: error
           retention-days: 7
 
   assemble:
-    name: Assemble and verify preview
-    runs-on: ubuntu-latest
     needs: render
+    runs-on: ubuntu-latest
     steps:
+      - name: Download all worker frames
+        uses: actions/download-artifact@v4
+        with:
+          pattern: worker-frames-*
+          path: frames
+          merge-multiple: true
+
       - name: Install FFmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
-      - name: Download all four workers' frames
-        uses: actions/download-artifact@v4
-        with:
-          pattern: worker-*-frames
-          path: frames
-          merge-multiple: true
-
-      - name: Verify all 25 frames and assemble video
+      - name: Check and assemble video
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          files = sorted(Path("frames").glob("*.jpg"))
-          expected = [f"{n:04}.jpg" for n in range(1, 50, 2)]
-          found = [p.name for p in files]
-          missing = sorted(set(expected) - set(found))
-          extra = sorted(set(found) - set(expected))
-          print(f"Found {len(files)} frames")
-          if missing or extra or len(files) != 25:
-              raise SystemExit(f"Frame check failed. Missing={missing}; extra={extra}")
-          PY
-          ffmpeg -y -pattern_type glob -framerate 12 -i 'frames/*.jpg' -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p four-worker-preview.mp4
-          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -show_entries format=duration -of default=noprint_wrappers=1 four-worker-preview.mp4
+          for frame in $(seq 1 49); do
+            file=$(printf "frames/%04d.jpg" "$frame")
+            test -f "$file" || { echo "Missing frame: $file"; exit 1; }
+          done
+          ffmpeg -y -framerate 12 -i 'frames/%04d.jpg' -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p preview-combined.mp4
 
       - name: Upload combined preview
         uses: actions/upload-artifact@v4
         with:
-          name: four-worker-combined-preview
-          path: four-worker-preview.mp4
-          if-no-files-found: error
+          name: smooth-combined-preview
+          path: preview-combined.mp4
           retention-days: 7
