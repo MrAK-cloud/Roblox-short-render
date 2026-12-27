@@ -1,5 +1,5 @@
 
-name: SoovWrld 3D preview
+name: SoovWrld 3D motion test
 
 on:
   workflow_dispatch:
@@ -8,17 +8,18 @@ permissions:
   contents: read
 
 jobs:
-  render-preview:
+  render-motion:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+
     steps:
-      - name: Check out this project
+      - name: Check out project
         uses: actions/checkout@v4
 
-      - name: Install Blender runtime libraries
+      - name: Install required libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbcommon0 libsm6 libxrender1 libxi6 libxxf86vm1 libxfixes3 libegl1 libgl1 libgomp1
+          sudo apt-get install -y libxkbcommon0 libsm6 libxrender1 libxi6 libxxf86vm1 libxfixes3 libegl1 libgl1 libgomp1 ffmpeg
 
       - name: Download Blender 5.3
         run: |
@@ -26,20 +27,22 @@ jobs:
           tar -xf blender-5.3.0-linux-x64.tar.xz
           ./blender-5.3.0-linux-x64/blender --version
 
-      - name: Download the SoovWrld 3D kit
+      - name: Download animation kit
         run: git clone --depth 1 https://github.com/Soovier/soovwrld-ultimate-animation-kit.git
 
-      - name: Render one genuine 3D frame
+      - name: Render moving 3D frames
         run: |
           cd soovwrld-ultimate-animation-kit/kit
-          ../../blender-5.3.0-linux-x64/blender -b set.blend --python-exit-code 1 -P film.py -- preview 15 8 list 1
+          ../../blender-5.3.0-linux-x64/blender -b set.blend --python-exit-code 1 -P film.py -- preview 12 4 1 49 2
+          ffmpeg -y -pattern_type glob -framerate 12 -i 'preview/*.jpg' -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p preview-motion.mp4
 
-      - name: Upload rendered preview image
+      - name: Upload preview video
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: soovwrld-3d-preview
-          path: soovwrld-ultimate-animation-kit/kit/preview/
+          name: soovwrld-3d-motion-test
+          path: |
+            soovwrld-ultimate-animation-kit/kit/preview-motion.mp4
+            soovwrld-ultimate-animation-kit/kit/preview/
           if-no-files-found: warn
           retention-days: 7
-
