@@ -34,7 +34,7 @@ jobs:
         run: |
           cd soovwrld-ultimate-animation-kit/kit
           ../../blender-5.3.0-linux-x64/blender -b set.blend --python-exit-code 1 -P film.py -- preview 12 4 1 49 2
-          ffmpeg -y -pattern_type glob -framerate 12 -i 'preview/*.jpg' -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p preview-motion.mp4
+          ffmpeg -y -pattern_type glob -framerate 12 -i 'preview/*.jpg' -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p preview-motion.mp4
 
       - name: Upload preview video
         if: always()
