@@ -1,5 +1,10 @@
 name: Sens Blox superpower story rig test
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'kit/sens_story.py'
+      - '.github/workflows/sens-story-rig-test.yml'
   workflow_dispatch:
 permissions:
   contents: read
