@@ -215,12 +215,7 @@ scene.render.use_motion_blur=True
 scene.camera.data.dof.use_dof=True
 scene.camera.data.dof.focus_object=hero
 scene.camera.data.dof.aperture_fstop=5.6
-# Linear interpolation for deliberate camera movements
-for ob in bpy.data.objects:
-    if ob.animation_data and ob.animation_data.action:
-        for fc in ob.animation_data.action.fcurves:
-            for kp in fc.keyframe_points:
-                kp.interpolation="BEZIER"
+# Blender 5.x uses layered animation actions; default keyframe interpolation is retained.
 scene.frame_set(start)
 scene.render.filepath=os.path.join(outdir,"frame_")
 for frame in range(start,end+1):
