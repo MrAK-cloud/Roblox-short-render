@@ -39,7 +39,8 @@ jobs:
           sudo apt-get install -y libxkbcommon0 libsm6 libxrender1 libxi6 libxxf86vm1 libxfixes3 libegl1 libgl1 libgomp1 ffmpeg
       - name: Download Blender 5.3
         run: |
-          wget -q https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz
+          curl -fL --retry 8 --retry-all-errors --retry-delay 5 -o blender-5.3.0-linux-x64.tar.xz https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz
+          test -s blender-5.3.0-linux-x64.tar.xz
           tar -xf blender-5.3.0-linux-x64.tar.xz
           ./blender-5.3.0-linux-x64/blender --version
       - name: Render assigned 3D frames
