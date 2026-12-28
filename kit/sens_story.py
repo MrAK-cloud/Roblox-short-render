@@ -62,9 +62,9 @@ def cube(name,loc,dim,mat,bevel=.04):
     return o
 
 # Add procedural surface variation so the city reads as built architecture, not flat cubes.
-for mat, scale, strength in [(glass,5.5,.22),(concrete,3.0,.16)]:
+for mat, texture_scale, strength in [(glass,5.5,.22),(concrete,3.0,.16)]:
     nodes=mat.node_tree.nodes; links=mat.node_tree.links
-    tex=nodes.new("ShaderNodeTexNoise"); tex.inputs["Scale"].default_value=scale
+    tex=nodes.new("ShaderNodeTexNoise"); tex.inputs["Scale"].default_value=texture_scale
     tex.inputs["Detail"].default_value=4; tex.inputs["Roughness"].default_value=.72
     bump=nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=strength
     bump.inputs["Distance"].default_value=.12
