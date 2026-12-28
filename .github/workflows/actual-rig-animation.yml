@@ -1,0 +1,82 @@
+name: Render actual rigged 3D animation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - worker: 1
+            start: 1
+            end: 90
+          - worker: 2
+            start: 91
+            end: 180
+          - worker: 3
+            start: 181
+            end: 270
+          - worker: 4
+            start: 271
+            end: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get original character rigs and animation helper
+        run: |
+          git clone --depth 1 https://github.com/Soovier/soovwrld-ultimate-animation-kit.git kit-source
+          cp kit/sens_story.py kit-source/kit/sens_story.py
+      - name: Install Blender runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon0 libsm6 libxrender1 libxi6 libxxf86vm1 libxfixes3 libegl1 libgl1 libgomp1 ffmpeg
+          curl -fL -A "Mozilla/5.0" --retry 8 --retry-all-errors --retry-delay 5 -o blender.tar.xz https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz
+          tar -xf blender.tar.xz
+          ./blender-5.3.0-linux-x64/blender --version
+      - name: Render assigned animated frames from real kit rigs
+        working-directory: kit-source/kit
+        env:
+          START_FRAME: ${{ matrix.start }}
+          END_FRAME: ${{ matrix.end }}
+          WORKER: ${{ matrix.worker }}
+        run: |
+          mkdir -p "frames-$WORKER"
+          ../../blender-5.3.0-linux-x64/blender -b set.blend --python-exit-code 1 -P sens_story.py -- "frames-$WORKER" 50 "$START_FRAME" "$END_FRAME"
+          test "$(find "frames-$WORKER" -name '*.jpg' | wc -l)" -eq 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rigged-frames-${{ matrix.worker }}
+          path: kit-source/kit/frames-${{ matrix.worker }}/*.jpg
+          if-no-files-found: error
+          retention-days: 7
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rigged-frames-*
+          path: frames
+          merge-multiple: true
+      - name: Assemble actual rendered animation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          mkdir ordered
+          for n in $(seq 1 360); do
+            f=$(printf "frame_%04d.jpg" "$n")
+            test -f "frames/$f" || { echo "Missing $f"; exit 1; }
+            cp "frames/$f" "ordered/$f"
+          done
+          ffmpeg -y -framerate 30 -i ordered/frame_%04d.jpg -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -movflags +faststart actual-rig-animation.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,duration -of default=noprint_wrappers=1 actual-rig-animation.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: actual-rig-animation
+          path: actual-rig-animation.mp4
+          if-no-files-found: error
+          retention-days: 7
