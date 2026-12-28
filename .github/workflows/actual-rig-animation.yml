@@ -1,6 +1,11 @@
 name: Render actual rigged 3D animation
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'kit/sens_story.py'
+      - '.github/workflows/actual-rig-animation.yml'
 permissions:
   contents: read
 jobs:
