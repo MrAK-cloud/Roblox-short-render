@@ -61,6 +61,17 @@ def cube(name,loc,dim,mat,bevel=.04):
         o.modifiers.new("Weighted normals","WEIGHTED_NORMAL")
     return o
 
+# Add procedural surface variation so the city reads as built architecture, not flat cubes.
+for mat, scale, strength in [(glass,5.5,.22),(concrete,3.0,.16)]:
+    nodes=mat.node_tree.nodes; links=mat.node_tree.links
+    tex=nodes.new("ShaderNodeTexNoise"); tex.inputs["Scale"].default_value=scale
+    tex.inputs["Detail"].default_value=4; tex.inputs["Roughness"].default_value=.72
+    bump=nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=strength
+    bump.inputs["Distance"].default_value=.12
+    links.new(tex.outputs["Fac"],bump.inputs["Height"])
+    links.new(bump.outputs["Normal"],nodes.get("Principled BSDF").inputs["Normal"])
+brick=material("Textured facade stone",(.12,.16,.21),.08,.7)
+metal=material("Facade trim metal",(.035,.07,.11),.72,.27)
 # Wet road, sidewalks, lane markings and dense city frontage.
 cube("Main wet road",(0,0,-.45),(18,100,.8),asphalt,.08)
 for x in (-10,10): cube("Raised sidewalk",(x,0,.0),(2,100,.45),concrete,.08)
@@ -74,6 +85,16 @@ for side in (-1,1):
             for col in (-1,0,1):
                 cube("Lit facade window",(x+col*w*.27,y-5.06,floor*2),(.8,.035,1.05),amber,.025)
         cube("Neon vertical sign",(x-side*w*.42,y-5.12,h*.52),(.12,.045,h*.34),neon,.02)
+        # Ledges, facade fins, entrance panels and rooftop equipment add depth.
+        for z in (2.2, h*.48, h*.82):
+            cube("Facade floor ledge",(x,y-5.18,z),(w+.35,.22,.13),metal,.025)
+        for col in (-1,1):
+            cube("Facade vertical fin",(x+col*w*.47,y-5.15,h*.48),(.16,.18,h*.92),brick,.025)
+        cube("Building entrance",(x,y-5.19,.9),(1.8,.08,1.8),metal,.035)
+        cube("Rooftop billboard frame",(x,y,h+.35),(w*.72,.28,.55),metal,.04)
+        cube("Rooftop billboard glow",(x,y-.17,h+.35),(w*.66,.025,.38),neon,.02)
+        for ax in (-w*.25,w*.25):
+            cube("Rooftop antenna",(x+ax,y,h+.9),(.07,.07,1.1),metal,.02)
 # Street lamps and rain puddle highlights
 for y in range(-30,40,12):
     for side in (-1,1):
@@ -104,8 +125,9 @@ for f,loc,tgt,lens in [
  (360,(0,-16,5),(0,1,2),30)]:
     camera_key(f,loc,tgt,lens)
 
-# Animate the actual kit rig through a simple walk -> turn -> time-power reveal.
-# The kit's rig helper converts shared bind-basis angles into its real bone axes.
+# Animate the actual kit rig through distinct readable actions: walk, dance,
+# fight choreography, flight, landing and a seated beat. These are full-body poses,
+# not still-image cuts; the real kit skeleton receives keys throughout the timeline.
 def pose(f, hips=0, chest=0, head=0, armL=0, armR=0, legL=0, legR=0):
     values={
       "Hips":(0,0,hips),"Chest":(0,0,chest),"Neck":(0,0,0),"Head":(0,0,head),
@@ -117,11 +139,40 @@ def pose(f, hips=0, chest=0, head=0, armL=0, armR=0, legL=0, legR=0):
     for name,ang in values.items():
         if name in hero.pose.bones:
             insert_bone_keyframe(hero,name,f,ang,None)
-for f in range(1,361,15):
+for f in range(1,361,5):
     t=f/30
-    stride=math.sin(t*math.tau*1.5)*22
-    pose(f,hips=0,chest=8 if f<120 else -4,head=-8 if f<120 else 5,
-         armL=-22+stride*.35,armR=-22-stride*.35,legL=stride,legR=-stride)
+    if f <= 75:  # brisk walk with alternating stride and arm swing
+        stride=math.sin(t*math.tau*1.7)*30
+        vals=dict(hips=0,chest=5,head=-5,armL=-25+stride*.5,armR=-25-stride*.5,legL=stride,legR=-stride)
+        hero.location=(0,-2.5+f/75*4.5,0)
+    elif f <= 120:  # celebratory dance: sway, bounce and raised arms
+        q=(f-75)/45*math.tau*2
+        vals=dict(hips=math.sin(q)*22,chest=math.sin(q)*10,head=math.sin(q)*12,
+                  armL=-105+math.sin(q)*18,armR=-105-math.sin(q)*18,
+                  legL=math.sin(q)*20,legR=-math.sin(q)*20)
+        hero.location=(0,2+abs(math.sin(q))*0.22,0)
+    elif f <= 195:  # stylized, non-contact fight choreography: guard and alternating punches
+        q=(f-120)//15
+        punch=1 if int(q)%2==0 else -1
+        vals=dict(hips=punch*18,chest=punch*22,head=-punch*12,
+                  armL=-78 if punch>0 else -8,armR=-8 if punch>0 else -78,
+                  legL=-18,legR=18)
+        hero.location=(0,2.5+math.sin((f-120)/75*math.tau)*.45,0)
+    elif f <= 270:  # take-off and flying with arms spread and knees bent
+        u=(f-195)/75
+        vals=dict(hips=0,chest=-12,head=8,armL=-88,armR=-88,
+                  legL=42,legR=42)
+        hero.location=(0,2.5+u*1.8,math.sin(u*math.pi)*3.2)
+    elif f <= 315:  # controlled landing into a seated pose
+        u=(f-270)/45
+        vals=dict(hips=0,chest=12,head=-8,armL=-30,armR=-30,
+                  legL=-78,legR=-78)
+        hero.location=(0,4.3,3.2*(1-u))
+    else:  # rise and look toward the mysterious figure
+        vals=dict(hips=0,chest=-8,head=18,armL=-12,armR=-12,legL=0,legR=0)
+        hero.location=(0,4.3,0)
+    pose(f,**vals)
+    hero.keyframe_insert(data_path="location",frame=f)
 # Supporting character faces the hero; keep still, then react.
 for f,turn in [(1,0),(90,-12),(150,0),(180,25),(225,35),(270,12),(315,-18),(360,0)]:
     if "Head" in other.pose.bones:
