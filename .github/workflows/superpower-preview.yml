@@ -44,8 +44,8 @@ jobs:
           ./blender-5.3.0-linux-x64/blender --version
       - name: Render assigned 3D frames
         env:
-          START_FRAME: \${{ matrix.start }}
-          END_FRAME: \${{ matrix.end }}
+          START_FRAME: ${{ matrix.start }}
+          END_FRAME: ${{ matrix.end }}
         run: |
           mkdir -p frames
           ./blender-5.3.0-linux-x64/blender -b --python-exit-code 1 -P story.py -- "$START_FRAME" "$END_FRAME" frames
@@ -53,7 +53,7 @@ jobs:
       - name: Upload worker frames
         uses: actions/upload-artifact@v4
         with:
-          name: story-frames-\${{ matrix.worker }}
+          name: story-frames-${{ matrix.worker }}
           path: frames/*.png
           if-no-files-found: error
           retention-days: 7
