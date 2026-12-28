@@ -29,8 +29,7 @@ jobs:
             end: 49
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Install libraries
         run: |
@@ -45,13 +44,13 @@ jobs:
       - name: Download animation kit
         run: git clone --depth 1 https://github.com/Soovier/soovwrld-ultimate-animation-kit.git
 
-      - name: Render continuous frames
+      - name: Render every frame
         env:
           START_FRAME: ${{ matrix.start }}
           END_FRAME: ${{ matrix.end }}
         run: |
           cd soovwrld-ultimate-animation-kit/kit
-          ../../blender-5.3.0-linux-x64/blender -b set.blend --python-exit-code 1 -P film.py -- preview 12 4 "$START_FRAME" "$END_FRAME" 2
+          ../../blender-5.3.0-linux-x64/blender -b set.blend --python-exit-code 1 -P film.py -- preview 12 4 "$START_FRAME" "$END_FRAME" 1
 
       - name: Upload worker frames
         uses: actions/upload-artifact@v4
@@ -77,13 +76,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
-      - name: Check and assemble video
+      - name: Assemble video
         run: |
           for frame in $(seq 1 49); do
-            file=$(printf "frames/%04d.jpg" "$frame")
+            file=$(printf "frames/_%04d.jpg" "$frame")
             test -f "$file" || { echo "Missing frame: $file"; exit 1; }
           done
-          ffmpeg -y -framerate 12 -i 'frames/%04d.jpg' -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p preview-combined.mp4
+          ffmpeg -y -framerate 12 -i 'frames/_%04d.jpg' -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p preview-combined.mp4
 
       - name: Upload combined preview
         uses: actions/upload-artifact@v4
