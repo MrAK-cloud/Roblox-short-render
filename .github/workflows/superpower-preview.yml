@@ -1,0 +1,87 @@
+name: Superpower story 3D preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - worker: 1
+            start: 1
+            end: 90
+          - worker: 2
+            start: 91
+            end: 180
+          - worker: 3
+            start: 181
+            end: 270
+          - worker: 4
+            start: 271
+            end: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: superpower-video
+      - name: Install Blender runtime libraries and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon0 libsm6 libxrender1 libxi6 libxxf86vm1 libxfixes3 libegl1 libgl1 libgomp1 ffmpeg
+      - name: Download Blender 5.3
+        run: |
+          wget -q https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz
+          tar -xf blender-5.3.0-linux-x64.tar.xz
+          ./blender-5.3.0-linux-x64/blender --version
+      - name: Render assigned 3D frames
+        env:
+          START_FRAME: \${{ matrix.start }}
+          END_FRAME: \${{ matrix.end }}
+        run: |
+          mkdir -p frames
+          ./blender-5.3.0-linux-x64/blender -b --python-exit-code 1 -P story.py -- "$START_FRAME" "$END_FRAME" frames
+          test "$(find frames -name '*.png' | wc -l)" -eq "$((END_FRAME-START_FRAME+1))"
+      - name: Upload worker frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: story-frames-\${{ matrix.worker }}
+          path: frames/*.png
+          if-no-files-found: error
+          retention-days: 7
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all rendered frames
+        uses: actions/download-artifact@v4
+        with:
+          pattern: story-frames-*
+          path: all-frames
+          merge-multiple: true
+      - name: Verify and assemble 12-second motion test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          mkdir -p ordered
+          for n in $(seq 1 360); do
+            f=$(printf "frame_%04d.png" "$n")
+            test -f "all-frames/$f" || { echo "Missing $f"; exit 1; }
+            cp "all-frames/$f" "ordered/$f"
+          done
+          ffmpeg -y -framerate 30 -i ordered/frame_%04d.png -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p superpower-3d-preview.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,duration -of default=noprint_wrappers=1 superpower-3d-preview.mp4
+      - name: Upload 3D preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: superpower-3d-preview
+          path: superpower-3d-preview.mp4
+          if-no-files-found: error
+          retention-days: 7
