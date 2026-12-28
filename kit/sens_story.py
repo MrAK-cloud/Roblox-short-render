@@ -7,7 +7,10 @@ from rig import insert_bone_keyframe
 args=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 out=args[0] if args else "sens-test"
 scale=int(args[1]) if len(args)>1 else 25
-frames=[int(x) for x in (args[2] if len(args)>2 else "1,45,90,135,180,225,270,315,360").split(",")]
+if len(args)>3:
+    frames=list(range(int(args[2]),int(args[3])+1))
+else:
+    frames=[int(x) for x in (args[2] if len(args)>2 else "1,45,90,135,180,225,270,315,360").split(",")]
 os.makedirs(out,exist_ok=True)
 S=bpy.context.scene
 O=bpy.data.objects
