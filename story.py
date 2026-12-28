@@ -202,7 +202,7 @@ bpy.ops.object.light_add(type="POINT",location=(0,17,6)); evil=bpy.context.objec
 
 scene=bpy.context.scene
 scene.frame_start=1; scene.frame_end=3600; scene.render.fps=30
-scene.render.engine="BLENDER_EEVEE_NEXT"
+scene.render.engine="BLENDER_EEVEE"
 scene.eevee.taa_render_samples=8
 scene.render.resolution_x=1080; scene.render.resolution_y=1920; scene.render.resolution_percentage=60
 scene.render.image_settings.file_format="PNG"; scene.render.film_transparent=False
