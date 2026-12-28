@@ -169,9 +169,10 @@ for f,loc,target,lens in shots:
     cam.location=loc; point_at(cam,target); cam.data.lens=lens
     cam.keyframe_insert("location",frame=f); cam.keyframe_insert("rotation_euler",frame=f); cam.data.keyframe_insert("lens",frame=f)
 
-# Hero discovers power: a gold light grows, then energy pulse
-for f,scale in [(1,.01),(1550,.01),(1800,.2),(1900,1),(2200,1.6),(2450,.01)]:
-    hero.scale=(scale,scale,scale); hero.keyframe_insert("scale",frame=f)
+# Hero remains visible; a golden energy pulse forms around him at the reveal
+pulse=sphere("TIME_CONTROL_PULSE",(0,-5,1.8),(.65,.65,.65),gold)
+for f,scale in [(1,.001),(1550,.001),(1800,.15),(1900,.8),(2200,1.5),(2450,.001)]:
+    pulse.scale=(scale,scale,scale); pulse.keyframe_insert("scale",frame=f)
 # At reveal hero moves forward, then resets
 for f,loc in [(1,(0,-5,0)),(900,(0,-5,0)),(1300,(0,-2,0)),(1750,(0,-2,0)),(2100,(0,-5,0)),(2400,(0,-5,0)),(3600,(0,-5,0))]:
     hero.location=loc; hero.keyframe_insert("location",frame=f)
