@@ -2,6 +2,7 @@ import bpy, math, os, sys, random
 from mathutils import Vector
 
 # Procedural cinematic block-world short: "Everyone Gets a Superpower Except Me"
+# First automated preview validation run.
 random.seed(21)
 args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 start = int(args[0]) if len(args) > 0 else 1
