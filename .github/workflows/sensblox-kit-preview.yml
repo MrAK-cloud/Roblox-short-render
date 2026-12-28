@@ -1,0 +1,48 @@
+name: Sens Blox style rebuild - real SoovWrld assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/sensblox-kit-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kit-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Download the real SoovWrld kit
+        run: |
+          git clone --depth 1 https://github.com/Soovier/soovwrld-ultimate-animation-kit.git kit
+          test -s kit/kit/set.blend
+          test -s kit/kit/film.py
+      - name: Install Blender runtime and dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon0 libsm6 libxrender1 libxi6 libxxf86vm1 libxfixes3 libegl1 libgl1 libgomp1 ffmpeg
+          curl -fL -A "Mozilla/5.0" --retry 8 --retry-all-errors --retry-delay 5 -o blender.tar.xz https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz
+          tar -xf blender.tar.xz
+          ./blender-5.3.0-linux-x64/blender --version
+      - name: Render kit character and cinematic test frames
+        working-directory: kit/kit
+        run: |
+          mkdir -p kit-stills
+          ../../blender-5.3.0-linux-x64/blender -b set.blend --python-exit-code 1 -P film.py -- kit-stills 25 4 list 1,73,140,176,212,255,317,358,422,480,542,590,686
+          test "$(find kit-stills -type f | wc -l)" -ge 10
+      - name: Assemble visual contact sheet
+        working-directory: kit/kit
+        run: |
+          ffmpeg -y -pattern_type glob -i 'kit-stills/*.png' -vf "scale=240:426,tile=4x4:padding=8:margin=8" -frames:v 1 ../kit-contact-sheet.jpg
+      - name: Upload real-kit preview frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: sensblox-real-kit-preview
+          path: |
+            kit/kit/kit-stills/*.png
+            kit/kit-contact-sheet.jpg
+          if-no-files-found: error
+          retention-days: 7
