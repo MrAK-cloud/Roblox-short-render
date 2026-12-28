@@ -93,11 +93,12 @@ def camera_key(f,loc,target,lens):
     cam.location=loc; aim(cam,target); cam.data.lens=lens
     cam.keyframe_insert("location",frame=f); cam.keyframe_insert("rotation_euler",frame=f); cam.data.keyframe_insert("lens",frame=f)
 for f,loc,tgt,lens in [
- (1,(4,-14,5),(0,2,2),38),(45,(-4,-8,3.2),(0,1,2),52),
- (90,(2,-5,3),(0,0,2),58),(135,(-3,2,3.5),(0,4,2),48),
- (180,(0,-8,2.8),(0,0,2),65),(225,(1,-4,3),(0,0,2),72),
- (270,(0,-9,4),(0,1,2),46),(315,(3,-5,3),(0,0,2),60),
- (360,(0,-3,2.8),(0,0,2),55)]:
+ # Wider master and medium shots: keep full bodies and readable environment in frame.
+ (1,(0,-22,7),(0,2,2),27),(45,(-7,-19,6),(0,1,2),28),
+ (90,(5,-17,5.5),(0,1,2),30),(135,(-6,-15,6),(0,4,2),29),
+ (180,(0,-20,5.5),(0,1,2),28),(225,(4,-17,5),(0,1,2),30),
+ (270,(-3,-22,7),(0,2,2),27),(315,(6,-18,6),(0,1,2),29),
+ (360,(0,-16,5),(0,1,2),30)]:
     camera_key(f,loc,tgt,lens)
 
 # Animate the actual kit rig through a simple walk -> turn -> time-power reveal.
@@ -119,9 +120,24 @@ for f in range(1,361,15):
     pose(f,hips=0,chest=8 if f<120 else -4,head=-8 if f<120 else 5,
          armL=-22+stride*.35,armR=-22-stride*.35,legL=stride,legR=-stride)
 # Supporting character faces the hero; keep still, then react.
-for f,turn in [(1,0),(150,0),(180,25),(225,35),(360,0)]:
+for f,turn in [(1,0),(90,-12),(150,0),(180,25),(225,35),(270,12),(315,-18),(360,0)]:
     if "Head" in other.pose.bones:
         insert_bone_keyframe(other,"Head",f,(0,0,turn),None)
+# Give the supporting character visible full-body reactions instead of a static body.
+for f in range(1,361,15):
+    t=f/30
+    stride=math.sin(t*math.tau*1.2)*17
+    reacting = 1.0 if 150 <= f <= 300 else 0.45
+    for name,ang in {
+        "Hips":(0,0,0), "Chest":(4*reacting,0,5*reacting),
+        "L_Shoulder":(-28*reacting+stride*.25,0,-8),
+        "R_Shoulder":(-42*reacting-stride*.25,0,8),
+        "L_Elbow":(-35*reacting,0,0), "R_Elbow":(-48*reacting,0,0),
+        "L_Hip":(stride,0,4), "R_Hip":(-stride,0,-4),
+        "L_Knee":(max(0,-stride)*.55,0,0), "R_Knee":(max(0,stride)*.55,0,0)
+    }.items():
+        if name in other.pose.bones:
+            insert_bone_keyframe(other,name,f,ang,None)
 
 # Time-stop moment: golden rings and suspended rain-like particles.
 for rad in (1.3,1.9,2.5):
