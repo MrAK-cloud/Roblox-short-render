@@ -34,16 +34,16 @@ jobs:
         include:
           - worker: 1
             start: 1
-            end: 90
-          - worker: 2
-            start: 91
             end: 180
-          - worker: 3
+          - worker: 2
             start: 181
-            end: 270
-          - worker: 4
-            start: 271
             end: 360
+          - worker: 3
+            start: 361
+            end: 540
+          - worker: 4
+            start: 541
+            end: 720
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,15 +91,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
-      - name: Verify and assemble 12-second motion test
+      - name: Verify and assemble 12-second 60 FPS motion test
         run: |
           mkdir -p ordered
-          for n in $(seq 1 360); do
+          for n in $(seq 1 720); do
             f=$(printf "frame_%04d.png" "$n")
             test -f "all-frames/$f" || { echo "Missing $f"; exit 1; }
             cp "all-frames/$f" "ordered/$f"
           done
-          ffmpeg -y -framerate 30 -i ordered/frame_%04d.png -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p superpower-3d-preview.mp4
+          ffmpeg -y -framerate 60 -i ordered/frame_%04d.png -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p superpower-3d-preview.mp4
           ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,duration -of default=noprint_wrappers=1 superpower-3d-preview.mp4
       - name: Upload 3D preview
         uses: actions/upload-artifact@v4
