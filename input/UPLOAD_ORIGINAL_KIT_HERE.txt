@@ -1,0 +1,1 @@
+Upload the exact original archive as input/superpower_60fps_render_kit.zip. Keep its filename unchanged. Then run the 'Render my uploaded Superpower kit (60 FPS)' workflow from the Actions tab.
