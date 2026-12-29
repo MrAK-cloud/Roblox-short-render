@@ -2,6 +2,10 @@ name: Render my uploaded Superpower kit (60 FPS)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'input/superpower_60fps_render_kit.zip'
+      - '.github/workflows/render-user-kit-60fps.yml'
 
 permissions:
   contents: read
@@ -40,6 +44,7 @@ jobs:
         working-directory: work/teleport_render
         env:
           CYCLES_DEVICE: CPU
+          RENDER_SAMPLES: 24
         run: |
           ../../blender-5.3.0-linux-x64/blender -b --python-exit-code 1 -P render.py
           test -s final_60fps.mp4
