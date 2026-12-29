@@ -6,7 +6,7 @@ from mathutils import Vector
 random.seed(21)
 args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 start = int(args[0]) if len(args) > 0 else 1
-end = int(args[1]) if len(args) > 1 else 360
+end = int(args[1]) if len(args) > 1 else 720
 outdir = args[2] if len(args) > 2 else "frames"
 os.makedirs(outdir, exist_ok=True)
 
@@ -201,7 +201,7 @@ bpy.ops.object.light_add(type="AREA",location=(8,14,12)); rim=bpy.context.object
 bpy.ops.object.light_add(type="POINT",location=(0,17,6)); evil=bpy.context.object; evil.data.energy=900; evil.data.color=(.4,.04,1); evil.data.shadow_soft_size=3
 
 scene=bpy.context.scene
-scene.frame_start=1; scene.frame_end=3600; scene.render.fps=30
+scene.frame_start=1; scene.frame_end=3600; scene.render.fps=60
 scene.render.engine="BLENDER_EEVEE"
 scene.eevee.taa_render_samples=8
 scene.render.resolution_x=1080; scene.render.resolution_y=1920; scene.render.resolution_percentage=60
@@ -219,7 +219,9 @@ scene.camera.data.dof.aperture_fstop=5.6
 scene.frame_set(start)
 scene.render.filepath=os.path.join(outdir,"frame_")
 for frame in range(start,end+1):
-    scene.frame_set(frame)
+    timeline_frame = 1.0 + (frame - 1) / 2.0
+    base_frame = int(timeline_frame)
+    scene.frame_set(base_frame, subframe=timeline_frame - base_frame)
     scene.render.filepath=os.path.join(outdir,"frame_%04d.png"%frame)
     bpy.ops.render.render(write_still=True)
 print("Rendered frames",start,end,"to",outdir)
