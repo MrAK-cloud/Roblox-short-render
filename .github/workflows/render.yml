@@ -1,0 +1,112 @@
+name: Render video
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Test run (3 frames per part)"
+        type: boolean
+        default: true
+      samples:
+        description: "Quality samples (higher = slower)"
+        default: "4"
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1
+          pip install "bpy==5.3.*" numpy
+      - name: Restore earlier frames
+        if: ${{ !inputs.test }}
+        uses: actions/cache/restore@v6
+        with:
+          path: out
+          key: frames-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: frames-${{ matrix.part }}-
+      - name: Render
+        env:
+          PART: ${{ matrix.part }}
+          TEST: ${{ inputs.test }}
+          SAMPLES: ${{ inputs.samples }}
+        run: |
+          cat > /tmp/ci.py <<'PY'
+          import bpy, os, sys, glob, time
+          root = os.getcwd()
+          src = glob.glob('**/render.py', recursive=True)[0]
+          os.chdir(os.path.dirname(os.path.abspath(src)))
+          KIT = os.path.abspath('kit')
+          __file__ = os.path.abspath('render.py')
+          code = open('render.py').read().split("os.makedirs('frames'")[0]
+          code = code.replace('1080,1920,24,60', '720,1280,%d,60' % int(os.environ['SAMPLES']))
+          exec(code)
+          part = int(os.environ['PART'])
+          total = int(LEN * 60)
+          size = (total + 9) // 10
+          frames = range(part * size, min(total, (part + 1) * size))
+          if os.environ['TEST'] == 'true':
+              frames = frames[:3]
+          out = os.path.join(root, 'out')
+          os.makedirs(out, exist_ok=True)
+          start = time.time()
+          for f in frames:
+              p = os.path.join(out, '%05d.png' % f)
+              if os.path.exists(p):
+                  continue
+              if time.time() - start > 19000:
+                  print('Time limit reached. Run the workflow again to continue.')
+                  break
+              t = time.time()
+              frame(f / 60)
+              S.render.filepath = p + '.tmp.png'
+              bpy.ops.render.render(write_still=True)
+              os.replace(p + '.tmp.png', p)
+              print('FRAME', f, 'seconds', round(time.time() - t, 1), flush=True)
+          PY
+          python /tmp/ci.py
+      - name: Save frames for resuming
+        if: ${{ always() && !inputs.test }}
+        uses: actions/cache/save@v6
+        with:
+          path: out
+          key: frames-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: part-${{ matrix.part }}
+          path: out/*.png
+          compression-level: 0
+          retention-days: 3
+  join:
+    needs: render
+    if: ${{ !inputs.test }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part-*
+          path: out
+          merge-multiple: true
+      - name: Join frames and voices
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          n=$(ls out/*.png | wc -l)
+          echo "$n of 6300 frames"
+          if [ "$n" -lt 6300 ]; then echo "Not finished. Run the workflow again."; exit 1; fi
+          voice=$(find . -name voices.wav | head -1)
+          ffmpeg -framerate 60 -i out/%05d.png -i "$voice" -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -shortest final_60fps.mp4
+      - uses: actions/upload-artifact@v7
+        with:
+          name: final-video
+          path: final_60fps.mp4
